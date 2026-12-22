@@ -10,12 +10,17 @@ import android.graphics.pdf.PdfRenderer;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
+import android.text.InputType;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
+import android.view.View;
+import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
+import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.ImageView;
+import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -27,6 +32,10 @@ import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
 
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class PdfViewerActivity extends AppCompatActivity {
 
@@ -35,10 +44,17 @@ public class PdfViewerActivity extends AppCompatActivity {
 
     private ImageView pageView;
     private TextView pageLabel;
+    private ListView pageList;
+    private ThumbAdapter thumbAdapter;
     private PdfRenderer renderer;
+    private PdfRenderer thumbRenderer;
     private PdfRenderer.Page current;
     private Bitmap bitmap;
     private String fileUri;
+
+    private final HashMap<Integer, Bitmap> thumbs = new HashMap<>();
+    private final HashSet<Integer> pendingThumbs = new HashSet<>();
+    private final ExecutorService thumbExecutor = Executors.newSingleThreadExecutor();
 
     private int pageNumber = 0;
     private int pageCount = 0;
@@ -62,6 +78,7 @@ public class PdfViewerActivity extends AppCompatActivity {
 
         pageView = findViewById(R.id.pageView);
         pageLabel = findViewById(R.id.pageLabel);
+        pageList = findViewById(R.id.pageList);
         pageView.setScaleType(ImageView.ScaleType.MATRIX);
 
         fileUri = getIntent().getStringExtra("uri");
@@ -104,11 +121,66 @@ public class PdfViewerActivity extends AppCompatActivity {
             applyMatrix();
         });
         findViewById(R.id.btnSearch).setOnClickListener(v -> showSearchDialog());
+        findViewById(R.id.btnThumbs).setOnClickListener(v -> toggleThumbs());
+        pageLabel.setOnClickListener(v -> showGotoDialog());
+
+        thumbAdapter = new ThumbAdapter();
+        pageList.setAdapter(thumbAdapter);
+        pageList.setOnItemClickListener((parent, view, pos, id) -> {
+            showPage(pos);
+            pageList.setVisibility(View.GONE);
+        });
 
         pageView.post(() -> {
             viewW = pageView.getWidth();
             viewH = pageView.getHeight();
             showPage(0);
+        });
+    }
+
+    private void toggleThumbs() {
+        if (pageList.getVisibility() == View.VISIBLE) {
+            pageList.setVisibility(View.GONE);
+            return;
+        }
+        if (thumbRenderer == null) {
+            try {
+                ParcelFileDescriptor pfd2 = getContentResolver().openFileDescriptor(Uri.parse(fileUri), "r");
+                thumbRenderer = new PdfRenderer(pfd2);
+            } catch (Exception e) {
+                Toast.makeText(this, "Не удалось открыть миниатюры", Toast.LENGTH_SHORT).show();
+                return;
+            }
+        }
+        pageList.setVisibility(View.VISIBLE);
+        thumbAdapter.notifyDataSetChanged();
+        pageList.setSelection(pageNumber);
+    }
+
+    private void queueThumb(final int index) {
+        if (!pendingThumbs.add(index)) return;
+        thumbExecutor.execute(() -> {
+            Bitmap bmp = null;
+            try {
+                if (thumbRenderer == null) return;
+                PdfRenderer.Page p = thumbRenderer.openPage(index);
+                float sc = 100f / p.getWidth();
+                Bitmap b = Bitmap.createBitmap(Math.round(p.getWidth() * sc), Math.round(p.getHeight() * sc), Bitmap.Config.ARGB_8888);
+                b.eraseColor(Color.WHITE);
+                Matrix m = new Matrix();
+                m.setScale(sc, sc);
+                p.render(b, null, m, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                p.close();
+                bmp = b;
+            } catch (Exception ignored) {
+            }
+            if (bmp != null) {
+                thumbs.put(index, bmp);
+                runOnUiThread(() -> {
+                    pendingThumbs.remove(index);
+                    thumbAdapter.notifyDataSetChanged();
+                });
+            }
         });
     }
 
@@ -121,6 +193,25 @@ public class PdfViewerActivity extends AppCompatActivity {
         renderScale = 2f;
         renderPage();
         pageLabel.setText((pageNumber + 1) + " / " + pageCount);
+        if (thumbAdapter != null) thumbAdapter.notifyDataSetChanged();
+    }
+
+    private void showGotoDialog() {
+        final EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER);
+        input.setHint("1–" + pageCount);
+        new AlertDialog.Builder(this)
+                .setTitle("Перейти на страницу")
+                .setView(input)
+                .setPositiveButton("Вперёд", (d, w) -> {
+                    try {
+                        int n = Integer.parseInt(input.getText().toString().trim());
+                        if (n >= 1 && n <= pageCount) showPage(n - 1);
+                    } catch (Exception ignored) {
+                    }
+                })
+                .setNegativeButton("Отмена", null)
+                .show();
     }
 
     private void renderPage() {
@@ -243,6 +334,43 @@ public class PdfViewerActivity extends AppCompatActivity {
         }
     }
 
+    private class ThumbAdapter extends BaseAdapter {
+        @Override
+        public int getCount() {
+            return pageCount;
+        }
+
+        @Override
+        public Object getItem(int position) {
+            return position;
+        }
+
+        @Override
+        public long getItemId(int position) {
+            return position;
+        }
+
+        @Override
+        public View getView(int position, View convertView, ViewGroup parent) {
+            View v = convertView;
+            if (v == null) {
+                v = getLayoutInflater().inflate(R.layout.item_page_thumb, parent, false);
+            }
+            ImageView iv = v.findViewById(R.id.thumbImage);
+            TextView tv = v.findViewById(R.id.thumbLabel);
+            tv.setText(String.valueOf(position + 1));
+            Bitmap bmp = thumbs.get(position);
+            if (bmp != null) {
+                iv.setImageBitmap(bmp);
+            } else {
+                iv.setImageBitmap(null);
+                queueThumb(position);
+            }
+            v.setBackgroundColor(position == pageNumber ? 0x332196F3 : 0x00000000);
+            return v;
+        }
+    }
+
     private void showSearchDialog() {
         final EditText input = new EditText(this);
         input.setHint("Что искать");
@@ -309,6 +437,7 @@ public class PdfViewerActivity extends AppCompatActivity {
         try {
             if (current != null) current.close();
             if (renderer != null) renderer.close();
+            if (thumbRenderer != null) thumbRenderer.close();
         } catch (Exception ignored) {
         }
         super.onDestroy();
