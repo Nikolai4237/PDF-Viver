@@ -65,6 +65,14 @@ public class PdfViewerActivity extends AppCompatActivity {
         pageView.setScaleType(ImageView.ScaleType.MATRIX);
 
         fileUri = getIntent().getStringExtra("uri");
+        if (fileUri == null && getIntent().getData() != null) {
+            fileUri = getIntent().getData().toString();
+        }
+        if (fileUri == null) {
+            Toast.makeText(this, "Файл не выбран", Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
 
         try {
             ParcelFileDescriptor pfd = getContentResolver().openFileDescriptor(Uri.parse(fileUri), "r");
