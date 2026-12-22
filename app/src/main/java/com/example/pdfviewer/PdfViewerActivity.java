@@ -180,8 +180,8 @@ public class PdfViewerActivity extends AppCompatActivity {
         matrix.postRotate(rotation);
         rect.set(0, 0, bw, bh);
         matrix.mapRect(rect);
-        float limitX = Math.max(0f, (viewW - rect.width()) / 2f);
-        float limitY = Math.max(0f, (viewH - rect.height()) / 2f);
+        float limitX = Math.max(0f, (rect.width() - viewW) / 2f);
+        float limitY = Math.max(0f, (rect.height() - viewH) / 2f);
         if (tx > limitX) tx = limitX;
         if (tx < -limitX) tx = -limitX;
         if (ty > limitY) ty = limitY;
