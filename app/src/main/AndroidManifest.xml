@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.example.pdfviewer">
+
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
 
     <application
-        android:icon="@drawable/ic_app"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
         android:label="PDF Viewer"
-        android:theme="@style/Theme.PdfViewer">
+        android:theme="@style/Theme.AppCompat.DayNight.NoActionBar">
 
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
@@ -13,6 +18,10 @@
             </intent-filter>
         </activity>
 
-        <activity android:name=".PdfViewerActivity" android:exported="false" />
-    </application>
-</manifest>
+        <activity android:name=".PdfViewerActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file"
