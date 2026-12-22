@@ -208,6 +208,21 @@ public class PdfViewerActivity extends AppCompatActivity {
             rerenderIfNeeded();
             return true;
         }
+
+        @Override
+        public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) {
+            if (Math.abs(vx) > Math.abs(vy) && Math.abs(vx) > 400) {
+                if (scale <= 1.01f) {
+                    if (vx < 0) {
+                        showPage(pageNumber + 1);
+                    } else {
+                        showPage(pageNumber - 1);
+                    }
+                }
+                return true;
+            }
+            return false;
+        }
     }
 
     private class ScaleListener extends ScaleGestureDetector.SimpleOnScaleGestureListener {
