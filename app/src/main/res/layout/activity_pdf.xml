@@ -14,40 +14,67 @@
             android:id="@+id/btnPrev"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:minWidth="44dp"
             android:text="◀" />
-
-        <TextView
-            android:id="@+id/pageLabel"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:text="1 / 1"
-            android:textSize="16sp" />
 
         <Button
             android:id="@+id/btnNext"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:minWidth="44dp"
             android:text="▶" />
+
+        <TextView
+            android:id="@+id/pageLabel"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:gravity="center"
+            android:textSize="16sp"
+            android:textStyle="bold" />
 
         <Button
             android:id="@+id/btnRotate"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:minWidth="44dp"
             android:text="⟳" />
 
         <Button
             android:id="@+id/btnSearch"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:minWidth="44dp"
             android:text="🔍" />
+
+        <Button
+            android:id="@+id/btnThumbs"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="44dp"
+            android:text="☰" />
     </LinearLayout>
 
-    <ImageView
-        android:id="@+id/pageView"
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:background="#FF525252" />
+        android:layout_weight="1">
+
+        <ImageView
+            android:id="@+id/pageView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#FFEEEEEE" />
+
+        <ListView
+            android:id="@+id/pageList"
+            android:layout_width="110dp"
+            android:layout_height="match_parent"
+            android:layout_gravity="end"
+            android:background="#FFFFFFFF"
+            android:divider="#FFCCCCCC"
+            android:dividerHeight="1dp"
+            android:visibility="gone" />
+    </FrameLayout>
 </LinearLayout>
